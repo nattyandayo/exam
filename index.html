@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Redstone Simulator</title>
+    <!-- Tailwind CSS for sleek UI styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Tone.js for high-fidelity browser-synthesized retro SFX -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        /* Retro pixelated style reminiscent of Minecraft */
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+        
+        .font-minecraft {
+            font-family: 'VT323', monospace;
+        }
+        .font-pixel {
+            font-family: 'Press Start 2P', cursive;
+        }
+        
+        /* Custom scrollbar to match dark theme */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0e14;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a354a;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3b4b66;
+        }
+
+        /* High-contrast blueprint grid pattern */
+        .grid-bg {
+            background-size: 30px 30px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+            background-color: #0e121a;
+        }
+    </style>
+</head>
+<body class="bg-[#0b0e14] text-gray-100 min-h-screen flex flex-col font-sans select-none overflow-hidden">
+
+    <!-- Header (Slimmed down for compact screens like Chromebooks) -->
+    <header class="bg-[#121824] border-b-2 border-[#243148] p-1.5 px-3 md:px-4 flex flex-wrap justify-between items-center z-20 shadow-md gap-2 shrink-0">
+        <div class="flex items-center space-x-2">
+            <div class="w-7 h-7 bg-red-600 border border-red-400 rounded flex items-center justify-center shadow-[0_0_6px_rgba(239,68,68,0.6)]">
+                <span class="text-white font-bold text-sm font-pixel">R</span>
+            </div>
+            <div>
+                <h1 class="text-lg md:text-xl font-bold tracking-wider font-minecraft text-red-500 flex items-center gap-1.5 leading-none">
+                    REDSTONE SIMULATOR <span class="text-[8px] bg-red-950 text-red-400 px-1 py-0.5 rounded border border-red-900 font-sans font-normal">v2.1</span>
+                </h1>
+                <p class="text-[9px] text-gray-400 mt-0.5">レトロ電子効果音 (Tone.js) シンセサイザー搭載版</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center space-x-2">
+            <button id="clear-btn" class="bg-[#1e2638] hover:bg-[#28334a] border-b-2 border-[#0b0e14] active:border-b-0 active:mt-0.5 px-2.5 py-1 rounded text-xs font-semibold transition-all flex items-center gap-1.5">
+                <i class="fa-solid fa-trash-can text-red-400 text-[10px]"></i> クリア
+            </button>
+            <div class="text-[9px] text-gray-400 bg-[#172030] px-2 py-1 rounded border border-[#243148] font-mono leading-none flex items-center gap-1.5">
+                <i class="fa-solid fa-volume-high text-green-400 animate-pulse text-[9px]"></i> SOUND: <span id="sound-status" class="text-red-400 font-bold font-pixel text-[8px]">MUTED</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        
+        <!-- Sidebar (Toolbox) -->
+        <aside class="w-full lg:w-80 bg-[#121824] border-b-2 lg:border-b-0 lg:border-r-4 border-[#243148] p-3 flex flex-col gap-3 z-10 shadow-lg shrink-0 overflow-y-auto max-h-[30vh] lg:max-h-none">
+            
+            <!-- Beginner Presets Section -->
+            <div class="bg-[#192235] p-2.5 rounded-lg border border-yellow-600/40 shadow-md">
+                <h2 class="text-[11px] font-bold mb-1.5 text-yellow-400 font-minecraft tracking-wide flex items-center gap-1">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> プリセット生成
+                </h2>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="loadPreset('not')" class="bg-red-950/60 hover:bg-red-900/80 border border-red-800 text-red-200 text-[10px] py-1.5 px-1 rounded font-bold transition-all flex flex-col items-center justify-center leading-none">
+                        <span class="font-minecraft text-xs mb-0.5">NOT回路 (反転)</span>
+                        <span class="text-[8px] opacity-75">1レバー ➔ 反転出力</span>
+                    </button>
+                    <button onclick="loadPreset('and')" class="bg-blue-950/60 hover:bg-blue-900/80 border border-blue-800 text-blue-200 text-[10px] py-1.5 px-1 rounded font-bold transition-all flex flex-col items-center justify-center leading-none">
+                        <span class="font-minecraft text-xs mb-0.5">AND回路 (論理積)</span>
+                        <span class="text-[8px] opacity-75">画像通りの実物回路</span>
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <h2 class="text-xs font-bold mb-1.5 pb-0.5 border-b border-[#243148] text-gray-300 font-minecraft tracking-wide flex justify-between items-center">
+                    <span><i class="fa-solid fa-cubes text-yellow-500 mr-1"></i> 手動配置アイテム</span>
+                    <span class="text-[8px] text-gray-500 font-sans">クリックして選択</span>
+                </h2>
+                
+                <!-- Tool Selection Container -->
+                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-1 gap-1.5">
+                    
+                    <!-- Dust Card -->
+                    <div id="tool-dust" onclick="selectTool('dust')" class="tool-card p-1.5 bg-[#1b2334] hover:bg-[#243047] border-2 border-red-600 rounded-lg cursor-pointer transition-all flex items-center gap-2 relative overflow-hidden">
+                        <div class="w-7 h-7 bg-[#0b0e14] rounded border border-red-900 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12,2L14,5L17,5L15,8L18,11L14,11L12,14L10,11L6,11L9,8L7,5L10,5Z"/>
+                                <circle cx="12" cy="18" r="2" fill="red"/>
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-200 text-[11px] truncate">レッドストーンの粉</h3>
+                        </div>
+                        <div class="absolute right-1 top-0.5 text-[7px] text-red-500 font-bold opacity-75">粉</div>
+                    </div>
+
+                    <!-- Repeater Card -->
+                    <div id="tool-repeater" onclick="selectTool('repeater')" class="tool-card p-1.5 bg-[#1b2334] hover:bg-[#243047] border-2 border-transparent rounded-lg cursor-pointer transition-all flex items-center gap-2 relative overflow-hidden">
+                        <div class="w-7 h-7 bg-[#3a3a3b] rounded border border-gray-600 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5 text-red-500" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M7 19h10V5H7v14zm1-12h8v1H8V7zm0 3h8v1H8v-1zm4 3h4v1h-4v-1z" fill="#555" />
+                                <circle cx="12" cy="10" r="2" fill="red" />
+                                <circle cx="12" cy="16" r="2" fill="red" />
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-200 text-[11px] truncate">リピーター (反復装置)</h3>
+                        </div>
+                        <div class="absolute right-1 top-0.5 text-[7px] text-gray-300 font-bold opacity-75">増幅</div>
+                    </div>
+
+                    <!-- Torch Card -->
+                    <div id="tool-torch" onclick="selectTool('torch')" class="tool-card p-1.5 bg-[#1b2334] hover:bg-[#243047] border-2 border-transparent rounded-lg cursor-pointer transition-all flex items-center gap-2 relative overflow-hidden">
+                        <div class="w-7 h-7 bg-[#0b0e14] rounded border border-red-900 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4 text-red-500 animate-pulse" viewBox="0 0 24 24" fill="currentColor">
+                                <rect x="11" y="10" width="2" height="11" fill="#7c5e39" />
+                                <circle cx="12" cy="6" r="4.5" fill="#ef4444" />
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-200 text-[11px] truncate">レッドストーントーチ</h3>
+                        </div>
+                        <div class="absolute right-1 top-0.5 text-[7px] text-red-400 font-bold opacity-75">NOT</div>
+                    </div>
+
+                    <!-- Base Block Card -->
+                    <div id="tool-base_block" onclick="selectTool('base_block')" class="tool-card p-1.5 bg-[#1b2334] hover:bg-[#243047] border-2 border-transparent rounded-lg cursor-pointer transition-all flex items-center gap-2 relative overflow-hidden">
+                        <div class="w-7 h-7 bg-[#4a2323] border border-red-800 rounded flex items-center justify-center shrink-0">
+                            <div class="w-5 h-5 border border-red-950 bg-[#6d3a3a] rounded-sm flex items-center justify-center">
+                                <div class="w-2 h-2 bg-red-950 rounded-full border border-red-600"></div>
+                            </div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-200 text-[11px] truncate">土台ブロック</h3>
+                        </div>
+                        <div class="absolute right-1 top-0.5 text-[7px] text-red-500 font-bold opacity-75">土台</div>
+                    </div>
+
+                    <!-- Transmission Block Card -->
+                    <div id="tool-block" onclick="selectTool('block')" class="tool-card p-1.5 bg-[#1b2334] hover:bg-[#243047] border-2 border-transparent rounded-lg cursor-pointer transition-all flex items-center gap-2 relative overflow-hidden">
+                        <div class="w-7 h-7 bg-[#334155] border border-slate-500 rounded flex items-center justify-center shrink-0">
+                            <div class="w-5 h-5 border border-slate-700 bg-[#475569] rounded-sm flex flex-wrap p-0.5 shadow-inner">
+                                <div class="w-full h-full bg-slate-500 rounded-sm"></div>
+                            </div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-200 text-[11px] truncate">伝達用ブロック</h3>
+                        </div>
+                        <div class="absolute right-1 top-0.5 text-[7px] text-blue-400 font-bold opacity-75">伝達</div>
+                    </div>
+
+                    <!-- Lever Card -->
+                    <div id="tool-lever" onclick="selectTool('lever')" class="tool-card p-1.5 bg-[#1b2334] hover:bg-[#243047] border-2 border-transparent rounded-lg cursor-pointer transition-all flex items-center gap-2 relative overflow-hidden">
+                        <div class="w-7 h-7 bg-[#0b0e14] rounded border border-gray-700 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="8" y="16" width="8" height="4" rx="1" fill="#4a4a4a"/>
+                                <line x1="12" y1="16" x2="9" y2="8" stroke="#a1a1a1" stroke-width="3"/>
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-200 text-[11px] truncate">レバー</h3>
+                        </div>
+                        <div class="absolute right-1 top-0.5 text-[7px] text-gray-400 font-bold opacity-75">電源</div>
+                    </div>
+
+                    <!-- Lamp Card -->
+                    <div id="tool-lamp" onclick="selectTool('lamp')" class="tool-card p-1.5 bg-[#1b2334] hover:bg-[#243047] border-2 border-transparent rounded-lg cursor-pointer transition-all flex items-center gap-2 relative overflow-hidden">
+                        <div class="w-7 h-7 bg-[#0b0e14] rounded border border-yellow-900 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4 text-yellow-950" viewBox="0 0 24 24" fill="currentColor">
+                                <rect x="4" y="4" width="16" height="16" rx="2" stroke="#4a2c0f" stroke-width="2"/>
+                            </svg>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-200 text-[11px] truncate">ランプ</h3>
+                        </div>
+                        <div class="absolute right-1 top-0.5 text-[7px] text-yellow-600 font-bold opacity-75">出力</div>
+                    </div>
+
+                    <!-- Eraser Card -->
+                    <div id="tool-eraser" onclick="selectTool('eraser')" class="tool-card p-1.5 bg-[#1b2334] hover:bg-[#243047] border-2 border-transparent rounded-lg cursor-pointer transition-all flex items-center gap-2 relative overflow-hidden">
+                        <div class="w-7 h-7 bg-[#0b0e14] rounded border border-dashed border-gray-600 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-eraser text-gray-400 text-xs"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-bold text-gray-200 text-[11px] truncate">消しゴム</h3>
+                        </div>
+                        <div class="absolute right-1 top-0.5 text-[7px] text-neutral-500 font-bold opacity-75">消去</div>
+                    </div>
+
+                </div>
+            </div>
+        </aside>
+
+        <!-- Sandbox Field Area -->
+        <main class="flex-1 flex flex-col overflow-hidden relative p-2 md:p-4 grid-bg">
+            <!-- Sandbox Main Screen Container -->
+            <div class="flex-1 flex justify-center items-start overflow-auto">
+                <div class="bg-[#141b26] border-4 border-[#243148] shadow-2xl rounded-lg relative p-2 max-w-full max-h-full overflow-auto mt-4">
+                    
+                    <!-- Status Overlay Indicator -->
+                    <div class="absolute top-2 left-4 text-[9px] font-mono bg-black/80 px-2 py-0.5 rounded-full border border-white/10 flex items-center gap-1 pointer-events-none z-10">
+                        <span class="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span>
+                        <span>高コントラスト論理シミュレータ (音響搭載)</span>
+                    </div>
+
+                    <!-- Simulation Grid -->
+                    <div id="sim-grid" class="grid gap-1 select-none mx-auto pt-6 overflow-visible">
+                        <!-- Dynamic grid elements will be inserted here by JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic Guide Panel (Slimmed down margin and height to fit Chromebooks perfectly) -->
+            <div id="guide-panel" class="bg-[#121824]/95 border-2 border-[#243148] rounded-lg p-2.5 mt-2 shadow-lg max-h-[100px] overflow-y-auto shrink-0 flex flex-col justify-between">
+                <div>
+                    <h3 class="text-xs font-bold text-yellow-400 mb-0.5 font-minecraft flex items-center gap-1">
+                        <i class="fa-solid fa-graduation-cap"></i> <span id="guide-title">現在のモード: フリー設計</span>
+                    </h3>
+                    <p id="guide-text" class="text-[10px] text-slate-300 leading-normal">
+                        左側の「手動配置アイテム」からブロックを選択して、自由に自分だけのレッドストーン回路を組んでみましょう！「初心者向けプリセット生成」をクリックすると、基本の論理回路をワンタップで構築できます。
+                    </p>
+                </div>
+                <div class="text-[8px] text-slate-400 mt-1 italic flex items-center gap-1 border-t border-[#243148] pt-1">
+                    <i class="fa-solid fa-circle-info text-yellow-500"></i>
+                    <span>画面内を一度クリックすると、マインクラフト仕様の電子効果音が有効になります。</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-[#0b0e14] text-center py-1 text-[9px] text-gray-600 border-t border-[#1a2336] z-10 shrink-0">
+        Minecraft Redstone Simulator &copy; 2026 - Powered by HTML, Tailwind CSS & Vanilla JS (Tone.js Synth)
+    </footer>
+
+    <!-- Script for simulation logic -->
+    <script>
+        // Grid Constants
+        const ROWS = 12;
+        const COLS = 16;
+        
+        // Simulation State
+        // Grid holds: { type: 'empty' | 'dust' | 'lever' | 'lamp' | 'block' | 'base_block' | 'torch' | 'repeater', power: 0..15, active: boolean, dir: 'N'|'E'|'S'|'W' }
+        let grid = Array(ROWS).fill(null).map(() => 
+            Array(COLS).fill(null).map(() => ({ type: 'empty', power: 0, active: false, dir: 'N' }))
+        );
+
+        let currentTool = 'dust'; // default tool
+
+        // --- Tone.js Synthesized Sound Engines Setup ---
+        let clickNoise, clickPitch, sparkSynth, thudSynth;
+        let audioInitialized = false;
+
+        function setupAudio() {
+            try {
+                // High frequency crackle/noise for blocks snap & clicks
+                clickNoise = new Tone.NoiseSynth({
+                    noise: { type: "pink" },
+                    envelope: { attack: 0.001, decay: 0.03 }
+                }).toDestination();
+                clickNoise.volume.value = -12;
+
+                // Square pitch for click tone
+                clickPitch = new Tone.Synth({
+                    oscillator: { type: "square" },
+                    envelope: { attack: 0.001, decay: 0.04, sustain: 0 }
+                }).toDestination();
+                clickPitch.volume.value = -16;
+
+                // Sine spark for Redstone Torches / Lamps ignitions
+                sparkSynth = new Tone.Synth({
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0 }
+                }).toDestination();
+                sparkSynth.volume.value = -8;
+
+                // Deep bass membrane sound for Block placements
+                thudSynth = new Tone.MembraneSynth({
+                    envelope: { attack: 0.001, decay: 0.1, sustain: 0 }
+                }).toDestination();
+                thudSynth.volume.value = -4;
+
+                audioInitialized = true;
+                
+                // Update header status
+                const soundLabel = document.getElementById('sound-status');
+                soundLabel.innerText = "ACTIVE";
+                soundLabel.className = "text-green-400 font-bold font-pixel text-[8px]";
+            } catch (error) {
+                console.warn("Audio initialization failed:", error);
+            }
+        }
+
+        // Trigger Audio initialization on first body click safely
+        async function checkAndInitializeAudio() {
+            if (!audioInitialized) {
+                await Tone.start();
+                setupAudio();
+            }
+        }
+        document.body.addEventListener('mousedown', checkAndInitializeAudio);
+
+        // Individual sound triggers
+        function playPlaceSound() {
+            if (!audioInitialized) return;
+            thudSynth.triggerAttackRelease("A1", "16n");
+            clickNoise.triggerAttackRelease("32n");
+        }
+
+        function playEraseSound() {
+            if (!audioInitialized) return;
+            clickNoise.triggerAttackRelease("16n");
+            clickPitch.triggerAttackRelease("G2", "32n");
+        }
+
+        function playLeverSound(isOn) {
+            if (!audioInitialized) return;
+            clickNoise.triggerAttackRelease("24n");
+            clickPitch.triggerAttackRelease(isOn ? "C4" : "F2", "24n");
+        }
+
+        function playRotSound() {
+            if (!audioInitialized) return;
+            clickPitch.triggerAttackRelease("E3", "32n");
+            clickNoise.triggerAttackRelease("32n");
+        }
+
+        function playLampSound(isLit) {
+            if (!audioInitialized) return;
+            if (isLit) {
+                sparkSynth.triggerAttackRelease("E5", "16n");
+            } else {
+                sparkSynth.triggerAttackRelease("B3", "24n");
+            }
+        }
+
+        function playToolSelectSound() {
+            if (!audioInitialized) return;
+            clickPitch.triggerAttackRelease("D4", "32n");
+        }
+
+        function playPresetSound() {
+            if (!audioInitialized) return;
+            const now = Tone.now();
+            sparkSynth.triggerAttackRelease("C5", "32n", now);
+            sparkSynth.triggerAttackRelease("E5", "32n", now + 0.08);
+            sparkSynth.triggerAttackRelease("G5", "32n", now + 0.16);
+            sparkSynth.triggerAttackRelease("C6", "16n", now + 0.24);
+        }
+
+        // Initialize grid on load
+        window.onload = function() {
+            renderGrid();
+            updateSimulation();
+        }
+
+        // Change the currently selected tool
+        function selectTool(tool) {
+            currentTool = tool;
+            
+            // Update UI selected state
+            document.querySelectorAll('.tool-card').forEach(card => {
+                card.classList.remove('border-red-600');
+                card.classList.add('border-transparent');
+            });
+            
+            const selectedCard = document.getElementById(`tool-${tool}`);
+            if (selectedCard) {
+                selectedCard.classList.remove('border-transparent');
+                selectedCard.classList.add('border-red-600');
+            }
+
+            playToolSelectSound();
+        }
+
+        // Create DOM elements for the grid
+        function renderGrid() {
+            const gridContainer = document.getElementById('sim-grid');
+            gridContainer.innerHTML = '';
+            gridContainer.style.gridTemplateColumns = `repeat(${COLS}, minmax(0, 1fr))`;
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cell = document.createElement('div');
+                    // Responsive cell width suitable for compact displays
+                    cell.className = `w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 lg:w-12 lg:h-12 bg-[#202632] border border-[#141b26] rounded hover:border-gray-400 cursor-pointer flex items-center justify-center transition-all relative group overflow-visible`;
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    
+                    // Click events
+                    cell.addEventListener('mousedown', (e) => handleCellClick(r, c));
+                    
+                    gridContainer.appendChild(cell);
+                }
+            }
+            updateGridUI();
+        }
+
+        // Preset Loader for beginners (NOT / AND gates)
+        function loadPreset(type) {
+            // Clear current grid first
+            grid = Array(ROWS).fill(null).map(() => 
+                Array(COLS).fill(null).map(() => ({ type: 'empty', power: 0, active: false, dir: 'N' }))
+            );
+
+            const gTitle = document.getElementById('guide-title');
+            const gText = document.getElementById('guide-text');
+
+            if (type === 'not') {
+                // NOT Circuit Preset (Horizontal Line)
+                grid[5][3] = { type: 'lever', power: 0, active: false, dir: 'N' };
+                grid[5][4] = { type: 'dust', power: 0, active: false, dir: 'N' };
+                grid[5][5] = { type: 'base_block', power: 0, active: false, dir: 'N' };
+                grid[4][5] = { type: 'torch', power: 15, active: true, dir: 'N' }; // Stand on base_block (5,5)
+                grid[4][6] = { type: 'dust', power: 15, active: false, dir: 'N' };
+                grid[4][7] = { type: 'lamp', power: 14, active: true, dir: 'N' };
+
+                gTitle.innerText = "現在のモード: NOT回路（反転回路）";
+                gText.innerText = "【仕組み】信号のON/OFFを反転（ひっくり返す）させる回路です。左のレバーを「ON」にすると、隣の「土台ブロック」がONになり、その上に立っている「レッドストーントーチ」が消灯（OFF）し、最終出力のランプが消えます！";
+            } 
+            else if (type === 'and') {
+                // AND Circuit Preset (Perfect clone of the provided image)
+                
+                // --- LEFT CHANNEL (Input A) ---
+                grid[10][6] = { type: 'lever', power: 0, active: false, dir: 'N' };       // レバー
+                grid[9][6] = { type: 'dust', power: 0, active: false, dir: 'N' };         // 粉
+                grid[8][6] = { type: 'base_block', power: 0, active: false, dir: 'N' };   // 土台
+                grid[7][6] = { type: 'torch', power: 15, active: true, dir: 'N' };        // トーチ
+
+                // --- RIGHT CHANNEL (Input B) ---
+                grid[10][10] = { type: 'lever', power: 0, active: false, dir: 'N' };      // レバー
+                grid[9][10] = { type: 'dust', power: 0, active: false, dir: 'N' };        // 粉
+                grid[8][10] = { type: 'base_block', power: 0, active: false, dir: 'N' };  // 土台
+                grid[7][10] = { type: 'torch', power: 15, active: true, dir: 'N' };       // トーチ
+
+                // --- COMBINING WIRE ROW (Row 6) ---
+                grid[6][6] = { type: 'dust', power: 14, active: false, dir: 'N' };
+                grid[6][7] = { type: 'dust', power: 13, active: false, dir: 'N' };
+                grid[6][8] = { type: 'dust', power: 12, active: false, dir: 'N' };        // 中央合流点
+                grid[6][9] = { type: 'dust', power: 13, active: false, dir: 'N' };
+                grid[6][10] = { type: 'dust', power: 14, active: false, dir: 'N' };
+
+                // --- INTERMEDIATE RECEPTOR ---
+                grid[5][8] = { type: 'dust', power: 11, active: false, dir: 'N' };        // 中央土台への伝達粉
+                grid[4][8] = { type: 'base_block', power: 11, active: false, dir: 'N' };  // 中央土台ブロック
+
+                // --- FINAL OUTPUT NOT GATE ---
+                grid[3][8] = { type: 'torch', power: 0, active: false, dir: 'N' };        // 反転用のトーチ
+                grid[2][8] = { type: 'dust', power: 0, active: false, dir: 'N' };         // 出力線の粉
+                grid[1][8] = { type: 'dust', power: 0, active: false, dir: 'N' };         // 出力線の粉
+                grid[0][8] = { type: 'lamp', power: 0, active: false, dir: 'N' };         // 最上部ランプ
+
+                gTitle.innerText = "現在のモード: AND回路（画像完全再現モデル）";
+                gText.innerText = "【仕組み】左右2つのレバーを「両方ともON」にすると、最上部のランプが点灯する回路です。片方のレバーでもOFFの間は、その上のトーチがONとなり中央の「赤い合流用の粉」に電流を流し続けます。すると中央の「BASEブロック」がONになるため、その上の「反転トーチ」は消灯（OFF）したままになります。左右の両レバーをONにして、トーチを両方消すことで、初めて中央のトーチがONに反転してランプが点灯します！";
+            }
+
+            playPresetSound();
+            updateSimulation();
+        }
+
+        // Handle interactions inside the simulator grid
+        function handleCellClick(r, c) {
+            const cell = grid[r][c];
+
+            // Special interaction: clicking on an existing lever toggles it if eraser isn't selected
+            if (cell.type === 'lever' && currentTool !== 'eraser') {
+                cell.active = !cell.active;
+                cell.power = cell.active ? 15 : 0;
+                playLeverSound(cell.active);
+                updateSimulation();
+                return;
+            }
+
+            // Special interaction: clicking on an existing repeater rotates its direction (N -> E -> S -> W)
+            if (cell.type === 'repeater' && currentTool !== 'eraser') {
+                const directions = ['N', 'E', 'S', 'W'];
+                const nextIdx = (directions.indexOf(cell.dir) + 1) % 4;
+                cell.dir = directions[nextIdx];
+                playRotSound();
+                updateSimulation();
+                return;
+            }
+
+            // Eraser Tool
+            if (currentTool === 'eraser') {
+                if (grid[r][c].type !== 'empty') {
+                    grid[r][c] = { type: 'empty', power: 0, active: false, dir: 'N' };
+                    playEraseSound();
+                }
+            } 
+            // Place Items
+            else {
+                let initializedCell = { type: 'empty', power: 0, active: false, dir: 'N' };
+                if (currentTool === 'dust') {
+                    initializedCell = { type: 'dust', power: 0, active: false, dir: 'N' };
+                } 
+                else if (currentTool === 'repeater') {
+                    initializedCell = { type: 'repeater', power: 0, active: false, dir: 'N' };
+                }
+                else if (currentTool === 'torch') {
+                    initializedCell = { type: 'torch', power: 15, active: true, dir: 'N' };
+                }
+                else if (currentTool === 'base_block') {
+                    initializedCell = { type: 'base_block', power: 0, active: false, dir: 'N' };
+                }
+                else if (currentTool === 'block') {
+                    initializedCell = { type: 'block', power: 0, active: false, dir: 'N' };
+                }
+                else if (currentTool === 'lever') {
+                    initializedCell = { type: 'lever', power: 0, active: false, dir: 'N' };
+                } 
+                else if (currentTool === 'lamp') {
+                    initializedCell = { type: 'lamp', power: 0, active: false, dir: 'N' };
+                }
+
+                grid[r][c] = initializedCell;
+                playPlaceSound();
+            }
+
+            updateSimulation();
+        }
+
+        // Core Redstone Logic Simulation
+        function updateSimulation() {
+            let changed = true;
+            let iterations = 0;
+            const maxIterations = 40; // Prevent infinite loops
+
+            // Keep track of lamp changes during propagation to play activation chimes elegantly
+            let lampTurnedOn = false;
+            let lampTurnedOff = false;
+
+            while (changed && iterations < maxIterations) {
+                changed = false;
+                iterations++;
+
+                // 1. Reset power for conductive/receiver blocks (dust, lamp, block, base_block)
+                for (let r = 0; r < ROWS; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        if (grid[r][c].type !== 'lever' && grid[r][c].type !== 'torch' && grid[r][c].type !== 'repeater') {
+                            grid[r][c].power = 0;
+                        } else if (grid[r][c].type === 'repeater') {
+                            // Reset repeater local power state (will be set below if active)
+                            grid[r][c].power = grid[r][c].active ? 15 : 0;
+                        } else {
+                            // Sources maintain their current local active power
+                            grid[r][c].power = grid[r][c].active ? 15 : 0;
+                        }
+                    }
+                }
+
+                // 2. Identify initial active power sources (Levers, active Torches, active Repeaters)
+                let sources = [];
+                for (let r = 0; r < ROWS; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        if ((grid[r][c].type === 'lever' && grid[r][c].active) || 
+                            (grid[r][c].type === 'torch' && grid[r][c].active)) {
+                            sources.push({ r, c, power: 15, type: grid[r][c].type });
+                        }
+                        else if (grid[r][c].type === 'repeater' && grid[r][c].active) {
+                            sources.push({ r, c, power: 15, type: 'repeater', dir: grid[r][c].dir });
+                        }
+                    }
+                }
+
+                // 3. Propagate signals using BFS
+                for (let source of sources) {
+                    let queue = [];
+                    if (source.type === 'repeater') {
+                        // Repeater only propagates to its specific output direction
+                        let dr = 0, dc = 0;
+                        if (source.dir === 'N') dr = -1;
+                        else if (source.dir === 'S') dr = 1;
+                        else if (source.dir === 'W') dc = -1;
+                        else if (source.dir === 'E') dc = 1;
+
+                        const nr = source.r + dr;
+                        const nc = source.c + dc;
+                        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+                            const neighbor = grid[nr][nc];
+                            if (neighbor.type === 'dust' || neighbor.type === 'lamp' || neighbor.type === 'block' || neighbor.type === 'base_block') {
+                                neighbor.power = 15; // Set adjacent cell directly to max strength (15)
+                                queue.push({ r: nr, c: nc, power: 15, parentType: 'dust' });
+                            }
+                        }
+                    } else {
+                        // Levers and Torches propagate in all directions
+                        queue.push({ r: source.r, c: source.c, power: 15, parentType: source.type });
+                    }
+                    
+                    while (queue.length > 0) {
+                        const { r, c, power, parentType } = queue.shift();
+                        const directions = [
+                            { dr: -1, dc: 0 }, // Up
+                            { dr: 1, dc: 0 },  // Down
+                            { dr: 0, dc: -1 }, // Left
+                            { dr: 0, dc: 1 }   // Right
+                        ];
+
+                        for (const { dr, dc } of directions) {
+                            // MINECRAFT EXCEPTION RULE:
+                            // Redstone torch does NOT emit power to its bottom block
+                            if (parentType === 'torch' && dr === 1 && dc === 0) {
+                                continue; 
+                            }
+
+                            const nr = r + dr;
+                            const nc = c + dc;
+
+                            if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+                                const neighbor = grid[nr][nc];
+                                
+                                // Acceptors (dust, lamp, standard block, base block)
+                                if (neighbor.type === 'dust' || neighbor.type === 'lamp' || neighbor.type === 'block' || neighbor.type === 'base_block') {
+                                    const nextPower = power - 1;
+                                    if (nextPower > neighbor.power) {
+                                        neighbor.power = nextPower;
+                                        if (nextPower > 1) {
+                                            queue.push({ r: nr, c: nc, power: nextPower, parentType: neighbor.type });
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 4. Update Redstone Repeater States
+                for (let r = 0; r < ROWS; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        if (grid[r][c].type === 'repeater') {
+                            let inputRow = r;
+                            let inputCol = c;
+                            
+                            if (grid[r][c].dir === 'N') inputRow = r + 1; // Input is South
+                            else if (grid[r][c].dir === 'S') inputRow = r - 1; // Input is North
+                            else if (grid[r][c].dir === 'W') inputCol = c + 1; // Input is East
+                            else if (grid[r][c].dir === 'E') inputCol = c - 1; // Input is West
+
+                            let isPowered = false;
+                            if (inputRow >= 0 && inputRow < ROWS && inputCol >= 0 && inputCol < COLS) {
+                                const inputCell = grid[inputRow][inputCol];
+                                if (inputCell.power > 0) {
+                                    isPowered = true;
+                                }
+                            }
+
+                            if (grid[r][c].active !== isPowered) {
+                                grid[r][c].active = isPowered;
+                                grid[r][c].power = isPowered ? 15 : 0;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+
+                // 5. Update Redstone Torch States (NOT Logic strictly based on BASE_BLOCK)
+                for (let r = 0; r < ROWS; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        if (grid[r][c].type === 'torch') {
+                            let isPoweredByBase = false;
+                            
+                            const baseRow = r + 1;
+                            if (baseRow < ROWS) {
+                                const baseCell = grid[baseRow][c];
+                                if (baseCell.type === 'base_block' && baseCell.power > 0) {
+                                    isPoweredByBase = true;
+                                }
+                            }
+
+                            const targetActive = !isPoweredByBase;
+                            if (grid[r][c].active !== targetActive) {
+                                grid[r][c].active = targetActive;
+                                grid[r][c].power = targetActive ? 15 : 0;
+                                changed = true; 
+                            }
+                        }
+                    }
+                }
+
+                // 6. Update Lamps active status
+                for (let r = 0; r < ROWS; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        if (grid[r][c].type === 'lamp') {
+                            const oldActive = grid[r][c].active;
+                            grid[r][c].active = (grid[r][c].power > 0);
+                            if (grid[r][c].active !== oldActive) {
+                                changed = true;
+                                if (grid[r][c].active) lampTurnedOn = true;
+                                else lampTurnedOff = true;
+                            }
+                        }
+                    }
+                }
+
+                if (!changed) break;
+            }
+
+            // Play elegant synth tone depending on simulation update results without cluttering
+            if (lampTurnedOn) {
+                playLampSound(true);
+            } else if (lampTurnedOff) {
+                playLampSound(false);
+            }
+
+            updateGridUI();
+        }
+
+        // Update the visual representation of the grid components
+        function updateGridUI() {
+            const gridContainer = document.getElementById('sim-grid');
+            const cells = gridContainer.children;
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const idx = r * COLS + c;
+                    const cellDOM = cells[idx];
+                    const cellData = grid[r][c];
+
+                    cellDOM.innerHTML = '';
+                    cellDOM.className = "w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 lg:w-12 lg:h-12 border border-[#141b26] rounded hover:border-gray-400 cursor-pointer flex items-center justify-center transition-all relative group overflow-visible";
+
+                    // Empty Cells (Higher Contrast Dark Slate)
+                    if (cellData.type === 'empty') {
+                        cellDOM.classList.add('bg-[#1c2330]');
+                        cellDOM.innerHTML = `<span class="opacity-0 group-hover:opacity-30 text-slate-400 text-[10px] pointer-events-none">+</span>`;
+                    } 
+                    
+                    // Redstone Dust
+                    else if (cellData.type === 'dust') {
+                        cellDOM.classList.add('bg-[#1f2633]');
+                        
+                        const hasN = (r > 0 && grid[r-1][c].type !== 'empty');
+                        const hasS = (r < ROWS - 1 && grid[r+1][c].type !== 'empty');
+                        const hasW = (c > 0 && grid[r][c-1].type !== 'empty');
+                        const hasE = (c < COLS - 1 && grid[r][c+1].type !== 'empty');
+
+                        const isPowered = cellData.power > 0;
+                        const glowInten = cellData.power / 15;
+                        
+                        const dustColor = isPowered 
+                            ? `rgb(${Math.floor(140 + 115 * glowInten)}, 20, 20)` 
+                            : 'rgb(115, 35, 35)';
+                        
+                        const glowEffect = isPowered 
+                            ? `filter: drop-shadow(0 0 ${2 + glowInten * 4}px ${dustColor});` 
+                            : '';
+
+                        let paths = '';
+                        paths += `<rect x="6.5" y="6.5" width="3" height="3" fill="${dustColor}" style="${glowEffect}"/>`;
+                        
+                        if (hasN) paths += `<rect x="7" y="0" width="2" height="7" fill="${dustColor}" style="${glowEffect}"/>`;
+                        if (hasS) paths += `<rect x="7" y="9" width="2" height="7" fill="${dustColor}" style="${glowEffect}"/>`;
+                        if (hasW) paths += `<rect x="0" y="7" width="7" height="2" fill="${dustColor}" style="${glowEffect}"/>`;
+                        if (hasE) paths += `<rect x="9" y="7" width="7" height="2" fill="${dustColor}" style="${glowEffect}"/>`;
+
+                        if (!hasN && !hasS && !hasW && !hasE) {
+                            paths += `
+                                <rect x="3" y="7" width="10" height="2" fill="${dustColor}" style="${glowEffect}"/>
+                                <rect x="7" y="3" width="2" height="10" fill="${dustColor}" style="${glowEffect}"/>
+                            `;
+                        }
+
+                        const numDisplay = cellData.power > 0 
+                            ? `<span class="absolute bottom-1 right-1 text-[8px] sm:text-[9px] text-yellow-300 font-mono font-bold bg-black/85 px-1 py-0.2 rounded border border-yellow-500/20 leading-none pointer-events-none z-10">${cellData.power}</span>` 
+                            : '';
+
+                        cellDOM.innerHTML = `
+                            <svg class="w-full h-full p-1.5" viewBox="0 0 16 16">
+                                ${paths}
+                            </svg>
+                            ${numDisplay}
+                        `;
+                    } 
+                    
+                    // 3. レッドストーンリピーター (Repeater Block)
+                    else if (cellData.type === 'repeater') {
+                        cellDOM.classList.add('bg-[#4a4a4b]', 'border-[#3a3a3b]');
+                        const isLit = cellData.active;
+                        
+                        // Handle rotation style
+                        let rotateClass = '';
+                        if (cellData.dir === 'E') rotateClass = 'rotate-90';
+                        else if (cellData.dir === 'S') rotateClass = 'rotate-180';
+                        else if (cellData.dir === 'W') rotateClass = 'rotate-270';
+
+                        const torchGlow = isLit ? 'bg-[#ff3b3b] shadow-[0_0_8px_#ff3b3b]' : 'bg-[#6d2c2c]';
+
+                        cellDOM.innerHTML = `
+                            <div class="w-full h-full p-1 flex items-center justify-center transition-transform duration-100 ${rotateClass}">
+                                <!-- Repeater Stone Slab Base -->
+                                <div class="w-8 h-8 bg-[#636366] border border-[#2c2c2e] rounded-sm relative flex flex-col justify-between p-0.5 shadow-inner">
+                                    
+                                    <!-- Directional Indicator Arrow -->
+                                    <div class="absolute inset-0 flex items-center justify-center opacity-25 pointer-events-none">
+                                        <i class="fa-solid fa-chevron-up text-white text-xs"></i>
+                                    </div>
+
+                                    <!-- Front Torch (Static / Target Indicator) -->
+                                    <div class="w-1.5 h-1.5 rounded-full ${torchGlow} mx-auto absolute top-1 left-1/2 -translate-x-1/2 z-10"></div>
+                                    
+                                    <!-- Back Torch (Input State Torch) -->
+                                    <div class="w-1.5 h-1.5 rounded-full ${torchGlow} mx-auto absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10"></div>
+
+                                    <!-- Internal Base Connection Line -->
+                                    <div class="w-1 h-4 ${isLit ? 'bg-red-500/80 shadow-[0_0_4px_rgba(239,68,68,0.5)]' : 'bg-[#291414]'} absolute top-1.5 left-1/2 -translate-x-1/2 rounded-full"></div>
+                                    
+                                    <!-- Signal Strength indicator (15) if active -->
+                                    ${isLit ? '<span class="absolute top-[3px] right-1 text-[6px] font-bold text-yellow-300 font-mono leading-none scale-75">15</span>' : ''}
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    // 土台ブロック
+                    else if (cellData.type === 'base_block') {
+                        const isPowered = cellData.power > 0;
+                        if (isPowered) {
+                            cellDOM.className += " bg-[#782c2c] border-red-500 shadow-[inset_0_0_14px_rgba(239,68,68,0.7)]";
+                        } else {
+                            cellDOM.className += " bg-[#4d2d2d] border-[#381c1c] shadow-inner";
+                        }
+
+                        cellDOM.innerHTML = `
+                            <div class="w-full h-full p-1 flex flex-col justify-between opacity-90">
+                                <div class="flex justify-between">
+                                    <div class="w-2.5 h-1.5 ${isPowered ? 'bg-red-400 shadow-[0_0_2px_#f87171]' : 'bg-[#331c1c]'} rounded-sm"></div>
+                                    <div class="w-2 h-2 ${isPowered ? 'bg-red-500' : 'bg-[#291717]'} rounded-sm"></div>
+                                </div>
+                                <div class="flex justify-center">
+                                    <div class="w-3 h-3 rounded-full border ${isPowered ? 'bg-red-600 border-red-400 shadow-[0_0_8px_#ef4444]' : 'bg-red-950 border-red-900'} flex items-center justify-center">
+                                        <div class="w-1 h-1 rounded-full ${isPowered ? 'bg-yellow-400' : 'bg-red-800'}"></div>
+                                    </div>
+                                </div>
+                                <div class="flex justify-between items-end">
+                                    <div class="w-1.5 h-1.5 bg-[#241313] rounded-sm"></div>
+                                    <span class="text-[7px] font-bold ${isPowered ? 'text-red-300' : 'text-red-400/80'} font-mono leading-none">
+                                        ${isPowered ? cellData.power : 'BASE'}
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    // 伝達用ブロック
+                    else if (cellData.type === 'block') {
+                        const isPowered = cellData.power > 0;
+                        if (isPowered) {
+                            cellDOM.className += " bg-[#22446a] border-blue-400 shadow-[inset_0_0_12px_rgba(96,165,250,0.5)]";
+                        } else {
+                            cellDOM.className += " bg-[#475569] border-slate-600 shadow-inner";
+                        }
+
+                        cellDOM.innerHTML = `
+                            <div class="w-full h-full p-1 flex flex-col justify-between opacity-85">
+                                <div class="flex justify-between">
+                                    <div class="w-1.5 h-1.5 ${isPowered ? 'bg-blue-400 shadow-[0_0_2px_#60a5fa]' : 'bg-slate-700'} rounded-sm"></div>
+                                    <div class="w-2.5 h-0.5 bg-slate-500 rounded-sm"></div>
+                                </div>
+                                <div class="flex justify-center my-0.5">
+                                    <div class="w-3 h-2 ${isPowered ? 'bg-blue-300 shadow-[0_0_4px_#93c5fd]' : 'bg-slate-800'} rounded-sm"></div>
+                                </div>
+                                <div class="flex justify-between items-end">
+                                    <div class="w-1.5 h-1.5 bg-slate-800 rounded-sm"></div>
+                                    <span class="text-[7px] font-bold ${isPowered ? 'text-blue-300' : 'text-slate-300'} font-mono leading-none">
+                                        ${isPowered ? cellData.power : 'PASS'}
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    // トーチ
+                    else if (cellData.type === 'torch') {
+                        cellDOM.classList.add('bg-[#1a202c]', 'border-[#243148]');
+                        const isLit = cellData.active;
+                        const torchHeadColor = isLit ? 'bg-[#ff3b3b] shadow-[0_0_12px_#ff3b3b]' : 'bg-[#6d2c2c]';
+                        
+                        const hasBaseBlock = (r < ROWS - 1 && grid[r + 1][c].type === 'base_block');
+                        const lineGlow = isLit ? 'bg-red-500/60' : 'bg-red-950/45';
+
+                        cellDOM.innerHTML = `
+                            <div class="flex flex-col items-center justify-center h-full w-full relative">
+                                <div class="w-1.5 h-1.5 ${hasBaseBlock ? lineGlow : 'bg-transparent'} absolute bottom-0"></div>
+                                <div class="w-4 h-1 bg-[#4e5d78] border-t border-[#6b7c96] rounded-sm absolute bottom-0.5 shadow"></div>
+                                <div class="w-0.5 h-4 bg-[#8e683f] rounded-sm absolute bottom-1.5"></div>
+                                <div class="w-2 h-2 rounded-sm ${torchHeadColor} ${isLit ? 'animate-pulse':''} absolute bottom-[13px] transition-all duration-150"></div>
+                            </div>
+                        `;
+                    }
+                    
+                    // レバー
+                    else if (cellData.type === 'lever') {
+                        cellDOM.classList.add('bg-[#2d3748]', 'border-[#4a5568]');
+                        const activeStickClass = cellData.active 
+                            ? 'translate-x-1.5 rotate-12 bg-red-500 border-red-300 shadow-[0_0_4px_#ef4444]' 
+                            : '-translate-x-1.5 -rotate-12 bg-gray-400 border-gray-300';
+                        
+                        cellDOM.innerHTML = `
+                            <div class="flex flex-col items-center justify-center h-full w-full p-1 relative">
+                                <div class="w-7 h-7 bg-[#17202a] rounded border border-[#2c3e50] flex items-center justify-center shadow-inner relative">
+                                    <div class="w-1 h-4 rounded-full border transition-all duration-200 transform ${activeStickClass}"></div>
+                                    <div class="w-1.5 h-1.5 bg-[#2c3e50] rounded-full absolute top-[55%] left-1/2 -translate-x-1/2 -translate-y-1/2 border border-[#455a64] z-10"></div>
+                                </div>
+                            </div>
+                        `;
+                    } 
+                    
+                    // ランプ
+                    else if (cellData.type === 'lamp') {
+                        const isLit = cellData.active;
+                        if (isLit) {
+                            cellDOM.classList.add('bg-[#e07b22]', 'border-yellow-400', 'shadow-[inset_0_0_14px_rgba(254,240,138,0.6)]');
+                            cellDOM.innerHTML = `
+                                <div class="w-full h-full border-2 border-[#4d2508] flex items-center justify-center">
+                                    <div class="w-2.5 h-2.5 bg-yellow-300 rounded shadow-[0_0_12px_#facc15] animate-pulse"></div>
+                                </div>
+                            `;
+                        } else {
+                            cellDOM.classList.add('bg-[#331c0c]', 'border-[#4e2d14]');
+                            cellDOM.innerHTML = `
+                                <div class="w-full h-full border-2 border-[#1e0f05] flex items-center justify-center opacity-70">
+                                    <div class="w-2.5 h-2.5 bg-[#140a02] rounded"></div>
+                                </div>
+                            `;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Clear grid event
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            grid = Array(ROWS).fill(null).map(() => 
+                Array(COLS).fill(null).map(() => ({ type: 'empty', power: 0, active: false, dir: 'N' }))
+            );
+            
+            // Reset description panel
+            document.getElementById('guide-title').innerText = "現在のモード: フリー設計";
+            document.getElementById('guide-text').innerText = "左側の「手動配置アイテム」からブロックを選択して、自由に自分だけのレッドストーン回路を組んでみましょう！「初心者向けプリセット生成」をクリックすると、基本 of 論理回路をワンタップで構築できます。";
+            
+            if (audioInitialized) {
+                clickNoise.triggerAttackRelease("4n");
+            }
+            updateSimulation();
+        });
+    </script>
+</body>
+</html>
